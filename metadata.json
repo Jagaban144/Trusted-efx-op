@@ -1,0 +1,6 @@
+{
+  "name": "Clearpath — Sobriety & Recovery Tracker",
+  "description": "A calm, private recovery account app for tracking sobriety streaks, daily check-ins, personal milestones, savings, and support circles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

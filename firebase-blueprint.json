@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Account profile, role, KYC verification state, preferences, and countdown timer configuration for a TrustedEfx Option member.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "ZAR", "NGN", "CAD", "AUD"] },
+        "activeTrackerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "role": { "type": "string", "enum": ["client", "admin"] },
+        "accountStatus": { "type": "string", "enum": ["active", "pending_review", "restricted", "suspended", "closed"] },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "verified", "rejected"] },
+        "verificationTier": { "type": "string", "enum": ["tier_1", "tier_2", "tier_3"] },
+        "verificationNote": { "type": "string", "maxLength": 240 },
+        "firstName": { "type": "string", "maxLength": 60 },
+        "surname": { "type": "string", "maxLength": 60 },
+        "username": { "type": "string", "maxLength": 40, "pattern": "^[a-zA-Z0-9._-]*$" },
+        "dateOfBirth": { "type": "string", "maxLength": 20 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "country": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "postalCode": { "type": "string", "maxLength": 24 },
+        "address": { "type": "string", "maxLength": 160 },
+        "occupation": { "type": "string", "maxLength": 80 },
+        "idDocType": { "type": "string", "enum": ["", "passport", "national_id", "drivers_license"] },
+        "idDocNumber": { "type": "string", "maxLength": 40 },
+        "idFileName": { "type": "string", "maxLength": 120 },
+        "idFileSizeBytes": { "type": "number" },
+        "idFileMimeType": { "type": "string", "enum": ["", "image/png", "image/jpeg", "image/webp", "application/pdf"] },
+        "idFileUploadedAtMs": { "type": "number" },
+        "proofOfAddressFileName": { "type": "string", "maxLength": 120 },
+        "idSubmittedAtMs": { "type": "number" },
+        "twoFactorEnabled": { "type": "boolean" },
+        "notifyEmails": { "type": "boolean" },
+        "notifyAlerts": { "type": "boolean" },
+        "countdownLabel": { "type": "string", "maxLength": 80 },
+        "countdownTargetMs": { "type": "number" },
+        "countdownActive": { "type": "boolean" },
+        "accountCode": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "email", "currency", "activeTrackerId", "createdAt", "updatedAt"]
+    },
+    "Portfolio": {
+      "title": "Portfolio",
+      "description": "Unified TrustedEfx Option private banking accounts (checking, savings, brokerage cash), profit balance, and multi-asset vaults (BTC, ETH, PYUSD).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cashBalanceUsd": { "type": "number", "description": "Brokerage cash balance in USD." },
+        "checkingBalanceUsd": { "type": "number", "description": "Private checking account balance in USD." },
+        "savingsBalanceUsd": { "type": "number", "description": "Reserve savings account balance in USD." },
+        "profitBalanceUsd": { "type": "number", "description": "Accrued or allocated profit balance in USD." },
+        "profitRatePct": { "type": "number", "description": "Configured profit cycle rate percentage (0-100)." },
+        "profitOption": { "type": "string", "enum": ["none", "steady", "growth", "institutional"] },
+        "profitAutoCompound": { "type": "boolean" },
+        "profitCycleLabel": { "type": "string", "maxLength": 60 },
+        "totalProfitClaimedUsd": { "type": "number" },
+        "btcBalance": { "type": "number", "description": "Bitcoin (BTC) vault holdings." },
+        "costBasisUsd": { "type": "number", "description": "Total USD cost basis for held BTC." },
+        "ethBalance": { "type": "number", "description": "Ethereum (ETH) vault holdings." },
+        "ethCostBasisUsd": { "type": "number", "description": "Total USD cost basis for held ETH." },
+        "pyusdBalance": { "type": "number", "description": "PayPal USD (PYUSD) stablecoin vault holdings (1:1 USD)." },
+        "totalDepositedUsd": { "type": "number", "description": "Cumulative USD equivalent deposited into TrustedEfx Option." },
+        "totalWithdrawnUsd": { "type": "number", "description": "Cumulative USD equivalent withdrawn or wired out." },
+        "wOtpEnabled": { "type": "boolean", "description": "Whether W-OTP confirmation is required for outbound debits." },
+        "withdrawalLocked": { "type": "boolean", "description": "Admin toggle to temporarily lock outbound withdrawals." },
+        "accountTier": { "type": "string", "enum": ["standard", "private", "institutional"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "cashBalanceUsd",
+        "btcBalance",
+        "costBasisUsd",
+        "totalDepositedUsd",
+        "totalWithdrawnUsd",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Immutable unified ledger entry covering deposits, withdrawals, Capitec/SWIFT wires, internal transfers, profit credits/claims, admin adjustments, and BTC/ETH/PYUSD activity.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": {
+          "type": "string",
+          "enum": [
+            "deposit",
+            "withdrawal",
+            "buy",
+            "sell",
+            "btc_deposit",
+            "btc_withdrawal",
+            "wire_out",
+            "internal_transfer",
+            "eth_buy",
+            "eth_sell",
+            "eth_deposit",
+            "eth_withdrawal",
+            "pyusd_buy",
+            "pyusd_sell",
+            "pyusd_deposit",
+            "pyusd_withdrawal",
+            "profit_credit",
+            "profit_claim",
+            "admin_adjustment"
+          ]
+        },
+        "status": { "type": "string", "enum": ["completed", "pending", "declined"] },
+        "amountUsd": { "type": "number" },
+        "btcAmount": { "type": "number" },
+        "btcPriceUsd": { "type": "number" },
+        "feeUsd": { "type": "number" },
+        "displayCurrency": { "type": "string", "enum": ["USD", "EUR", "GBP", "ZAR", "NGN", "CAD", "AUD"] },
+        "displayAmount": { "type": "number" },
+        "method": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "destinationLabel": { "type": "string", "maxLength": 100 },
+        "note": { "type": "string", "maxLength": 240 },
+        "asset": { "type": "string", "enum": ["USD", "BTC", "ETH", "PYUSD"] },
+        "accountRail": { "type": "string", "maxLength": 40 },
+        "targetAccount": { "type": "string", "enum": ["checking", "savings", "brokerage"] },
+        "referenceCode": { "type": "string", "maxLength": 40 },
+        "wOtpVerified": { "type": "boolean" },
+        "adminNote": { "type": "string", "maxLength": 240 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewedAtMs": { "type": "number" },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "type",
+        "status",
+        "amountUsd",
+        "btcAmount",
+        "btcPriceUsd",
+        "feeUsd",
+        "displayCurrency",
+        "displayAmount",
+        "method",
+        "destinationLabel",
+        "note",
+        "createdAtMs",
+        "createdAt"
+      ]
+    },
+    "SavedDestination": {
+      "title": "SavedDestination",
+      "description": "Non-sensitive nickname bookmark for bank, Capitec, SWIFT, card, BTC, ETH, or PYUSD destinations.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "kind": { "type": "string", "enum": ["bank_demo", "card_demo", "btc_demo", "capitec", "swift", "eth_wallet", "pyusd_wallet"] },
+        "maskedRef": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "kind", "maskedRef", "createdAt", "updatedAt"]
+    },
+    "ManagedAccount": {
+      "title": "ManagedAccount",
+      "description": "Admin-only managed client ledger record supporting pre-created flagship balances, profit cycles, verification state, and countdown timers.",
+      "type": "object",
+      "properties": {
+        "accountCode": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "firstName": { "type": "string", "maxLength": 60 },
+        "surname": { "type": "string", "maxLength": 60 },
+        "username": { "type": "string", "maxLength": 40, "pattern": "^[a-zA-Z0-9._-]*$" },
+        "dateOfBirth": { "type": "string", "maxLength": 20 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "country": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "postalCode": { "type": "string", "maxLength": 24 },
+        "address": { "type": "string", "maxLength": 160 },
+        "occupation": { "type": "string", "maxLength": 80 },
+        "idDocType": { "type": "string", "enum": ["", "passport", "national_id", "drivers_license"] },
+        "idDocNumber": { "type": "string", "maxLength": 40 },
+        "idFileName": { "type": "string", "maxLength": 120 },
+        "idFileSizeBytes": { "type": "number" },
+        "idFileMimeType": { "type": "string", "enum": ["", "image/png", "image/jpeg", "image/webp", "application/pdf"] },
+        "idFileUploadedAtMs": { "type": "number" },
+        "proofOfAddressFileName": { "type": "string", "maxLength": 120 },
+        "idSubmittedAtMs": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "ZAR", "NGN", "CAD", "AUD"] },
+        "accountStatus": { "type": "string", "enum": ["active", "pending_review", "restricted", "suspended", "closed"] },
+        "accountTier": { "type": "string", "enum": ["standard", "private", "institutional"] },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "verified", "rejected"] },
+        "verificationTier": { "type": "string", "enum": ["tier_1", "tier_2", "tier_3"] },
+        "verificationNote": { "type": "string", "maxLength": 240 },
+        "checkingBalanceUsd": { "type": "number" },
+        "savingsBalanceUsd": { "type": "number" },
+        "cashBalanceUsd": { "type": "number" },
+        "profitBalanceUsd": { "type": "number" },
+        "btcBalance": { "type": "number" },
+        "ethBalance": { "type": "number" },
+        "pyusdBalance": { "type": "number" },
+        "profitRatePct": { "type": "number" },
+        "profitOption": { "type": "string", "enum": ["none", "steady", "growth", "institutional"] },
+        "profitCycleLabel": { "type": "string", "maxLength": 60 },
+        "wOtpEnabled": { "type": "boolean" },
+        "withdrawalLocked": { "type": "boolean" },
+        "countdownLabel": { "type": "string", "maxLength": 80 },
+        "countdownTargetMs": { "type": "number" },
+        "countdownActive": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "accountCode",
+        "displayName",
+        "email",
+        "currency",
+        "accountStatus",
+        "verificationStatus",
+        "checkingBalanceUsd",
+        "profitBalanceUsd",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminNote": {
+      "title": "AdminNote",
+      "description": "Private administrator-only notes attached to a client profile (strictly unreadable by clients).",
+      "type": "object",
+      "properties": {
+        "note": { "type": "string", "maxLength": 500 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["note", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private account profile, verification state, countdown timer, and role."
+    },
+    "/users/{userId}/portfolios/{portfolioId}": {
+      "schema": { "$ref": "#/entities/Portfolio" },
+      "description": "Unified banking accounts, profit option balance, and multi-asset brokerage vaults (main doc ID)."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Immutable ledger of deposits, withdrawals, Capitec/SWIFT wires, internal transfers, profit entries, and BTC/ETH/PYUSD orders."
+    },
+    "/users/{userId}/savedDestinations/{destId}": {
+      "schema": { "$ref": "#/entities/SavedDestination" },
+      "description": "Saved non-sensitive nicknames for banking, wire, and multi-asset vault destinations."
+    },
+    "/managedAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/ManagedAccount" },
+      "description": "Admin-managed client ledger records (strictly admin read/write)."
+    },
+    "/adminNotes/{clientId}": {
+      "schema": { "$ref": "#/entities/AdminNote" },
+      "description": "Private admin-only internal notes per client account (strictly admin read/write)."
+    }
+  }
+}

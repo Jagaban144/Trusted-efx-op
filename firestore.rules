@@ -1,0 +1,547 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email in ['denzy1212@gmail.com'];
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCurrency(val) {
+      return val is string && val in ['USD', 'EUR', 'GBP', 'ZAR', 'NGN', 'CAD', 'AUD'];
+    }
+
+    function isValidAsset(val) {
+      return val is string && val in ['USD', 'BTC', 'ETH', 'PYUSD'];
+    }
+
+    function isValidRole(val) {
+      return val is string && val in ['client', 'admin'];
+    }
+
+    function isValidAccountStatus(val) {
+      return val is string && val in ['active', 'pending_review', 'restricted', 'suspended', 'closed'];
+    }
+
+    function isAccountOpenForOwner(userId) {
+      return !exists(/databases/$(database)/documents/users/$(userId)) ||
+        !('accountStatus' in get(/databases/$(database)/documents/users/$(userId)).data) ||
+        !(get(/databases/$(database)/documents/users/$(userId)).data.accountStatus in ['closed', 'suspended']);
+    }
+
+    function isValidVerificationStatus(val) {
+      return val is string && val in ['unverified', 'pending', 'verified', 'rejected'];
+    }
+
+    function isValidVerificationTier(val) {
+      return val is string && val in ['tier_1', 'tier_2', 'tier_3'];
+    }
+
+    function isValidIdDocType(val) {
+      return val is string && val in ['', 'passport', 'national_id', 'drivers_license'];
+    }
+
+    function isValidIdMimeType(val) {
+      return val is string && val in ['', 'image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
+    }
+
+    function isValidUsername(val) {
+      return val is string && val.size() <= 40 && val.matches('^[a-zA-Z0-9._-]*$');
+    }
+
+    function isValidProfitOption(val) {
+      return val is string && val in ['none', 'steady', 'growth', 'institutional'];
+    }
+
+    function isValidAccountTier(val) {
+      return val is string && val in ['standard', 'private', 'institutional'];
+    }
+
+    function isValidTxType(val) {
+      return val is string && val in [
+        'deposit',
+        'withdrawal',
+        'buy',
+        'sell',
+        'btc_deposit',
+        'btc_withdrawal',
+        'wire_out',
+        'internal_transfer',
+        'eth_buy',
+        'eth_sell',
+        'eth_deposit',
+        'eth_withdrawal',
+        'pyusd_buy',
+        'pyusd_sell',
+        'pyusd_deposit',
+        'pyusd_withdrawal',
+        'profit_credit',
+        'profit_claim',
+        'admin_adjustment'
+      ];
+    }
+
+    function isValidTxStatus(val) {
+      return val is string && val in ['completed', 'pending', 'declined'];
+    }
+
+    function isValidFiatAccount(val) {
+      return val is string && val in ['checking', 'savings', 'brokerage'];
+    }
+
+    function isApprovalRequiredTxType(val) {
+      return val is string && val in [
+        'deposit',
+        'withdrawal',
+        'btc_deposit',
+        'btc_withdrawal',
+        'wire_out',
+        'eth_deposit',
+        'eth_withdrawal',
+        'pyusd_deposit',
+        'pyusd_withdrawal'
+      ];
+    }
+
+    function isValidDestinationKind(val) {
+      return val is string && val in [
+        'bank_demo',
+        'card_demo',
+        'btc_demo',
+        'capitec',
+        'swift',
+        'eth_wallet',
+        'pyusd_wallet'
+      ];
+    }
+
+    function isNonNegNum(val, maxVal) {
+      return (val is int || val is float) && val >= 0 && val <= maxVal;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.ownerId is string && data.ownerId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isValidCurrency(data.currency) &&
+        data.activeTrackerId is string && data.activeTrackerId.size() <= 128 &&
+        data.activeTrackerId.matches('^[a-zA-Z0-9_\\-]*$') &&
+        (!('role' in data) || isValidRole(data.role)) &&
+        (!('accountStatus' in data) || isValidAccountStatus(data.accountStatus)) &&
+        (!('verificationStatus' in data) || isValidVerificationStatus(data.verificationStatus)) &&
+        (!('verificationTier' in data) || isValidVerificationTier(data.verificationTier)) &&
+        (!('verificationNote' in data) || (data.verificationNote is string && data.verificationNote.size() <= 240)) &&
+        (!('firstName' in data) || (data.firstName is string && data.firstName.size() <= 60)) &&
+        (!('surname' in data) || (data.surname is string && data.surname.size() <= 60)) &&
+        (!('username' in data) || isValidUsername(data.username)) &&
+        (!('dateOfBirth' in data) || (data.dateOfBirth is string && data.dateOfBirth.size() <= 20)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('country' in data) || (data.country is string && data.country.size() <= 80)) &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+        (!('postalCode' in data) || (data.postalCode is string && data.postalCode.size() <= 24)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 160)) &&
+        (!('occupation' in data) || (data.occupation is string && data.occupation.size() <= 80)) &&
+        (!('idDocType' in data) || isValidIdDocType(data.idDocType)) &&
+        (!('idDocNumber' in data) || (data.idDocNumber is string && data.idDocNumber.size() <= 40)) &&
+        (!('idFileName' in data) || (data.idFileName is string && data.idFileName.size() <= 120)) &&
+        (!('idFileSizeBytes' in data) || isNonNegNum(data.idFileSizeBytes, 10000000)) &&
+        (!('idFileMimeType' in data) || isValidIdMimeType(data.idFileMimeType)) &&
+        (!('idFileUploadedAtMs' in data) || isNonNegNum(data.idFileUploadedAtMs, 9999999999999)) &&
+        (!('proofOfAddressFileName' in data) || (data.proofOfAddressFileName is string && data.proofOfAddressFileName.size() <= 120)) &&
+        (!('idSubmittedAtMs' in data) || isNonNegNum(data.idSubmittedAtMs, 9999999999999)) &&
+        (!('twoFactorEnabled' in data) || data.twoFactorEnabled is bool) &&
+        (!('notifyEmails' in data) || data.notifyEmails is bool) &&
+        (!('notifyAlerts' in data) || data.notifyAlerts is bool) &&
+        (!('countdownLabel' in data) || (data.countdownLabel is string && data.countdownLabel.size() <= 80)) &&
+        (!('countdownTargetMs' in data) || isNonNegNum(data.countdownTargetMs, 9999999999999)) &&
+        (!('countdownActive' in data) || data.countdownActive is bool) &&
+        (!('accountCode' in data) || (data.accountCode is string && data.accountCode.size() <= 32)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortfolio(data, userId) {
+      return data.ownerId is string && data.ownerId == userId &&
+        isNonNegNum(data.cashBalanceUsd, 1000000000) &&
+        isNonNegNum(data.btcBalance, 21000000) &&
+        isNonNegNum(data.costBasisUsd, 1000000000) &&
+        isNonNegNum(data.totalDepositedUsd, 10000000000) &&
+        isNonNegNum(data.totalWithdrawnUsd, 10000000000) &&
+        (!('checkingBalanceUsd' in data) || isNonNegNum(data.checkingBalanceUsd, 1000000000)) &&
+        (!('savingsBalanceUsd' in data) || isNonNegNum(data.savingsBalanceUsd, 1000000000)) &&
+        (!('profitBalanceUsd' in data) || isNonNegNum(data.profitBalanceUsd, 1000000000)) &&
+        (!('profitRatePct' in data) || isNonNegNum(data.profitRatePct, 100)) &&
+        (!('profitOption' in data) || isValidProfitOption(data.profitOption)) &&
+        (!('profitAutoCompound' in data) || data.profitAutoCompound is bool) &&
+        (!('profitCycleLabel' in data) || (data.profitCycleLabel is string && data.profitCycleLabel.size() <= 60)) &&
+        (!('totalProfitClaimedUsd' in data) || isNonNegNum(data.totalProfitClaimedUsd, 10000000000)) &&
+        (!('ethBalance' in data) || isNonNegNum(data.ethBalance, 1000000000)) &&
+        (!('ethCostBasisUsd' in data) || isNonNegNum(data.ethCostBasisUsd, 1000000000)) &&
+        (!('pyusdBalance' in data) || isNonNegNum(data.pyusdBalance, 1000000000)) &&
+        (!('wOtpEnabled' in data) || data.wOtpEnabled is bool) &&
+        (!('withdrawalLocked' in data) || data.withdrawalLocked is bool) &&
+        (!('accountTier' in data) || isValidAccountTier(data.accountTier)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.ownerId is string && data.ownerId == userId &&
+        isValidTxType(data.type) &&
+        isValidTxStatus(data.status) &&
+        isNonNegNum(data.amountUsd, 100000000) &&
+        isNonNegNum(data.btcAmount, 100000000) &&
+        isNonNegNum(data.btcPriceUsd, 10000000) &&
+        isNonNegNum(data.feeUsd, 1000000) &&
+        isValidCurrency(data.displayCurrency) &&
+        isNonNegNum(data.displayAmount, 100000000000) &&
+        data.method is string && data.method.size() >= 1 && data.method.size() <= 60 &&
+        data.destinationLabel is string && data.destinationLabel.size() <= 100 &&
+        data.note is string && data.note.size() <= 240 &&
+        (!('asset' in data) || isValidAsset(data.asset)) &&
+        (!('accountRail' in data) || (data.accountRail is string && data.accountRail.size() <= 40)) &&
+        (!('targetAccount' in data) || isValidFiatAccount(data.targetAccount)) &&
+        (!('referenceCode' in data) || (data.referenceCode is string && data.referenceCode.size() <= 40)) &&
+        (!('wOtpVerified' in data) || data.wOtpVerified is bool) &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 240)) &&
+        (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 128)) &&
+        (!('reviewedAtMs' in data) || isNonNegNum(data.reviewedAtMs, 9999999999999)) &&
+        (data.createdAtMs is int || data.createdAtMs is float) && data.createdAtMs > 0 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSavedDestination(data, userId) {
+      return data.ownerId is string && data.ownerId == userId &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+        isValidDestinationKind(data.kind) &&
+        data.maskedRef is string && data.maskedRef.size() <= 60 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidManagedAccount(data) {
+      return data.accountCode is string && data.accountCode.size() >= 3 && data.accountCode.size() <= 32 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() <= 200 &&
+        isValidCurrency(data.currency) &&
+        isValidAccountStatus(data.accountStatus) &&
+        isValidVerificationStatus(data.verificationStatus) &&
+        isNonNegNum(data.checkingBalanceUsd, 1000000000) &&
+        isNonNegNum(data.profitBalanceUsd, 1000000000) &&
+        (!('firstName' in data) || (data.firstName is string && data.firstName.size() <= 60)) &&
+        (!('surname' in data) || (data.surname is string && data.surname.size() <= 60)) &&
+        (!('username' in data) || isValidUsername(data.username)) &&
+        (!('dateOfBirth' in data) || (data.dateOfBirth is string && data.dateOfBirth.size() <= 20)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('country' in data) || (data.country is string && data.country.size() <= 80)) &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+        (!('postalCode' in data) || (data.postalCode is string && data.postalCode.size() <= 24)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 160)) &&
+        (!('occupation' in data) || (data.occupation is string && data.occupation.size() <= 80)) &&
+        (!('idDocType' in data) || isValidIdDocType(data.idDocType)) &&
+        (!('idDocNumber' in data) || (data.idDocNumber is string && data.idDocNumber.size() <= 40)) &&
+        (!('idFileName' in data) || (data.idFileName is string && data.idFileName.size() <= 120)) &&
+        (!('idFileSizeBytes' in data) || isNonNegNum(data.idFileSizeBytes, 10000000)) &&
+        (!('idFileMimeType' in data) || isValidIdMimeType(data.idFileMimeType)) &&
+        (!('idFileUploadedAtMs' in data) || isNonNegNum(data.idFileUploadedAtMs, 9999999999999)) &&
+        (!('proofOfAddressFileName' in data) || (data.proofOfAddressFileName is string && data.proofOfAddressFileName.size() <= 120)) &&
+        (!('idSubmittedAtMs' in data) || isNonNegNum(data.idSubmittedAtMs, 9999999999999)) &&
+        (!('accountTier' in data) || isValidAccountTier(data.accountTier)) &&
+        (!('verificationTier' in data) || isValidVerificationTier(data.verificationTier)) &&
+        (!('verificationNote' in data) || (data.verificationNote is string && data.verificationNote.size() <= 240)) &&
+        (!('savingsBalanceUsd' in data) || isNonNegNum(data.savingsBalanceUsd, 1000000000)) &&
+        (!('cashBalanceUsd' in data) || isNonNegNum(data.cashBalanceUsd, 1000000000)) &&
+        (!('btcBalance' in data) || isNonNegNum(data.btcBalance, 21000000)) &&
+        (!('ethBalance' in data) || isNonNegNum(data.ethBalance, 1000000000)) &&
+        (!('pyusdBalance' in data) || isNonNegNum(data.pyusdBalance, 1000000000)) &&
+        (!('profitRatePct' in data) || isNonNegNum(data.profitRatePct, 100)) &&
+        (!('profitOption' in data) || isValidProfitOption(data.profitOption)) &&
+        (!('profitCycleLabel' in data) || (data.profitCycleLabel is string && data.profitCycleLabel.size() <= 60)) &&
+        (!('wOtpEnabled' in data) || data.wOtpEnabled is bool) &&
+        (!('withdrawalLocked' in data) || data.withdrawalLocked is bool) &&
+        (!('countdownLabel' in data) || (data.countdownLabel is string && data.countdownLabel.size() <= 80)) &&
+        (!('countdownTargetMs' in data) || isNonNegNum(data.countdownTargetMs, 9999999999999)) &&
+        (!('countdownActive' in data) || data.countdownActive is bool) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 240)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function safeClientVerificationUpdate() {
+      return !('verificationStatus' in incoming().diff(existing()).affectedKeys()) ||
+        (incoming().verificationStatus == 'pending' &&
+          (!('verificationStatus' in existing()) || existing().verificationStatus in ['unverified', 'rejected', 'pending']));
+    }
+
+    // --- User Profile (owner-isolated + admin directory control) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) && (isOwner(userId) || isAdmin()) &&
+        incoming().keys().hasAll(['ownerId', 'displayName', 'email', 'currency', 'activeTrackerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'currency', 'activeTrackerId',
+          'role', 'accountStatus', 'verificationStatus', 'verificationTier', 'verificationNote',
+          'firstName', 'surname', 'username', 'dateOfBirth',
+          'phone', 'country', 'city', 'postalCode', 'address', 'occupation',
+          'idDocType', 'idDocNumber', 'idFileName', 'idFileSizeBytes', 'idFileMimeType',
+          'idFileUploadedAtMs', 'proofOfAddressFileName', 'idSubmittedAtMs',
+          'twoFactorEnabled', 'notifyEmails', 'notifyAlerts',
+          'countdownLabel', 'countdownTargetMs', 'countdownActive', 'accountCode',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId) &&
+        (isAdmin() || (
+          incoming().email == request.auth.token.email &&
+          (!('role' in incoming()) || incoming().role == 'client') &&
+          (!('accountStatus' in incoming()) || incoming().accountStatus == 'active') &&
+          (!('verificationStatus' in incoming()) || incoming().verificationStatus == 'unverified') &&
+          (!('verificationTier' in incoming()) || incoming().verificationTier == 'tier_1')
+        )) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) && isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'currency', 'activeTrackerId',
+            'role', 'accountStatus', 'verificationStatus', 'verificationTier', 'verificationNote',
+            'firstName', 'surname', 'username', 'dateOfBirth',
+            'phone', 'country', 'city', 'postalCode', 'address', 'occupation',
+            'idDocType', 'idDocNumber', 'idFileName', 'idFileSizeBytes', 'idFileMimeType',
+            'idFileUploadedAtMs', 'proofOfAddressFileName', 'idSubmittedAtMs',
+            'twoFactorEnabled', 'notifyEmails', 'notifyAlerts',
+            'countdownLabel', 'countdownTargetMs', 'countdownActive', 'accountCode',
+            'updatedAt'
+          ])) ||
+          (isOwner(userId) &&
+            safeClientVerificationUpdate() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'currency', 'activeTrackerId',
+              'firstName', 'surname', 'username', 'dateOfBirth',
+              'phone', 'country', 'city', 'postalCode', 'address', 'occupation',
+              'idDocType', 'idDocNumber', 'idFileName', 'idFileSizeBytes', 'idFileMimeType',
+              'idFileUploadedAtMs', 'proofOfAddressFileName', 'idSubmittedAtMs',
+              'twoFactorEnabled', 'notifyEmails', 'notifyAlerts',
+              'verificationStatus', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // --- Unified Banking, Profit & Multi-Asset Portfolio (singleton doc 'main') ---
+      match /portfolios/{portfolioId} {
+        allow get: if isValidId(userId) && portfolioId == 'main' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+
+        allow create: if isValidId(userId) && portfolioId == 'main' && (isOwner(userId) || isAdmin()) &&
+          incoming().keys().hasAll(['ownerId', 'cashBalanceUsd', 'btcBalance', 'costBasisUsd', 'totalDepositedUsd', 'totalWithdrawnUsd', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'cashBalanceUsd', 'checkingBalanceUsd', 'savingsBalanceUsd',
+            'profitBalanceUsd', 'profitRatePct', 'profitOption', 'profitAutoCompound',
+            'profitCycleLabel', 'totalProfitClaimedUsd',
+            'btcBalance', 'costBasisUsd', 'ethBalance', 'ethCostBasisUsd', 'pyusdBalance',
+            'totalDepositedUsd', 'totalWithdrawnUsd', 'wOtpEnabled',
+            'withdrawalLocked', 'accountTier',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidPortfolio(incoming(), userId) &&
+          (isAdmin() || (!('withdrawalLocked' in incoming()) || incoming().withdrawalLocked == false)) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && portfolioId == 'main' &&
+          isValidPortfolio(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+              'cashBalanceUsd', 'checkingBalanceUsd', 'savingsBalanceUsd',
+              'profitBalanceUsd', 'profitRatePct', 'profitOption', 'profitAutoCompound',
+              'profitCycleLabel', 'totalProfitClaimedUsd',
+              'btcBalance', 'costBasisUsd', 'ethBalance', 'ethCostBasisUsd', 'pyusdBalance',
+              'totalDepositedUsd', 'totalWithdrawnUsd', 'wOtpEnabled',
+              'withdrawalLocked', 'accountTier', 'updatedAt'
+            ])) ||
+            (isOwner(userId) &&
+              isAccountOpenForOwner(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'cashBalanceUsd', 'checkingBalanceUsd', 'savingsBalanceUsd',
+                'profitBalanceUsd', 'profitOption', 'profitAutoCompound', 'totalProfitClaimedUsd',
+                'btcBalance', 'costBasisUsd', 'ethBalance', 'ethCostBasisUsd', 'pyusdBalance',
+                'totalDepositedUsd', 'totalWithdrawnUsd', 'wOtpEnabled', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(userId) && portfolioId == 'main' && (isOwner(userId) || isAdmin());
+      }
+
+      // --- Immutable Unified Transaction Ledger ---
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && existing().ownerId == request.auth.uid) || isAdmin();
+
+        allow create: if isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin()) &&
+          incoming().keys().hasAll([
+            'ownerId', 'type', 'status', 'amountUsd', 'btcAmount', 'btcPriceUsd',
+            'feeUsd', 'displayCurrency', 'displayAmount', 'method',
+            'destinationLabel', 'note', 'createdAtMs', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'type', 'status', 'amountUsd', 'btcAmount', 'btcPriceUsd',
+            'feeUsd', 'displayCurrency', 'displayAmount', 'method',
+            'destinationLabel', 'note', 'asset', 'accountRail', 'targetAccount',
+            'referenceCode', 'wOtpVerified', 'adminNote', 'reviewedBy', 'reviewedAtMs',
+            'createdAtMs', 'createdAt'
+          ]) &&
+          isValidTransaction(incoming(), userId) &&
+          (isAdmin() || (
+            isAccountOpenForOwner(userId) &&
+            (!isApprovalRequiredTxType(incoming().type) || incoming().status == 'pending')
+          )) &&
+          incoming().createdAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(txId) && isAdmin() &&
+          existing().status == 'pending' &&
+          incoming().status in ['completed', 'declined'] &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().type == existing().type &&
+          incoming().amountUsd == existing().amountUsd &&
+          incoming().btcAmount == existing().btcAmount &&
+          incoming().btcPriceUsd == existing().btcPriceUsd &&
+          incoming().feeUsd == existing().feeUsd &&
+          incoming().createdAtMs == existing().createdAtMs &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTransaction(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'adminNote', 'reviewedBy', 'reviewedAtMs'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
+      }
+
+      // --- Saved Non-Sensitive Destination Labels ---
+      match /savedDestinations/{destId} {
+        allow get: if isValidId(userId) && isValidId(destId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && existing().ownerId == request.auth.uid) || isAdmin();
+
+        allow create: if isValidId(userId) && isValidId(destId) && isOwner(userId) &&
+          incoming().keys().hasAll(['ownerId', 'label', 'kind', 'maskedRef', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'label', 'kind', 'maskedRef', 'createdAt', 'updatedAt']) &&
+          isValidSavedDestination(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(destId) && isOwner(userId) &&
+          isValidSavedDestination(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['label', 'kind', 'maskedRef', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(destId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // --- Admin-Only Managed Client Ledger Accounts ---
+    match /managedAccounts/{accountId} {
+      allow get, list, delete: if isAdmin();
+
+      allow create: if isAdmin() && isValidId(accountId) &&
+        incoming().keys().hasAll([
+          'accountCode', 'displayName', 'email', 'currency',
+          'accountStatus', 'verificationStatus', 'checkingBalanceUsd', 'profitBalanceUsd',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'accountCode', 'displayName', 'email', 'currency',
+          'firstName', 'surname', 'username', 'dateOfBirth',
+          'phone', 'country', 'city', 'postalCode', 'address', 'occupation',
+          'idDocType', 'idDocNumber', 'idFileName', 'idFileSizeBytes', 'idFileMimeType',
+          'idFileUploadedAtMs', 'proofOfAddressFileName', 'idSubmittedAtMs',
+          'accountStatus', 'accountTier', 'verificationStatus', 'verificationTier', 'verificationNote',
+          'checkingBalanceUsd', 'savingsBalanceUsd', 'cashBalanceUsd', 'profitBalanceUsd',
+          'btcBalance', 'ethBalance', 'pyusdBalance',
+          'profitRatePct', 'profitOption', 'profitCycleLabel',
+          'wOtpEnabled', 'withdrawalLocked',
+          'countdownLabel', 'countdownTargetMs', 'countdownActive',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidManagedAccount(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() && isValidId(accountId) &&
+        isValidManagedAccount(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'accountCode', 'displayName', 'email', 'currency',
+          'firstName', 'surname', 'username', 'dateOfBirth',
+          'phone', 'country', 'city', 'postalCode', 'address', 'occupation',
+          'idDocType', 'idDocNumber', 'idFileName', 'idFileSizeBytes', 'idFileMimeType',
+          'idFileUploadedAtMs', 'proofOfAddressFileName', 'idSubmittedAtMs',
+          'accountStatus', 'accountTier', 'verificationStatus', 'verificationTier', 'verificationNote',
+          'checkingBalanceUsd', 'savingsBalanceUsd', 'cashBalanceUsd', 'profitBalanceUsd',
+          'btcBalance', 'ethBalance', 'pyusdBalance',
+          'profitRatePct', 'profitOption', 'profitCycleLabel',
+          'wOtpEnabled', 'withdrawalLocked',
+          'countdownLabel', 'countdownTargetMs', 'countdownActive',
+          'notes', 'updatedAt'
+        ]);
+    }
+
+    // --- Admin-Only Private Client Notes (strictly unreadable by clients) ---
+    match /adminNotes/{clientId} {
+      allow get, list, delete: if isAdmin();
+
+      allow create, update: if isAdmin() && isValidId(clientId) &&
+        incoming().keys().hasAll(['note', 'updatedBy', 'updatedAt']) &&
+        incoming().keys().hasOnly(['note', 'updatedBy', 'updatedAt']) &&
+        incoming().note is string && incoming().note.size() <= 500 &&
+        incoming().updatedBy is string && incoming().updatedBy.size() <= 128 &&
+        incoming().updatedAt == request.time;
+    }
+
+    // --- Admin Collection Group Read for Pending Approvals Queue ---
+    match /{path=**}/transactions/{txId} {
+      allow list: if isAdmin();
+    }
+  }
+}
